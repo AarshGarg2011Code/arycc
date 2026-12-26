@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+'''
+arycc v0.1.0
+Aryabhasha C Compiler - AryCC CLI Entry Script
+Made by Aarsh Garg in 2026
+'''
+import argparse, subprocess, sys; from pathlib import Path
+VERSION = "0.1.0"; INC_DIR = Path("/usr/include/arycc")
+def run_directive(c_file: Path) -> None: subprocess.run(["arycc-directive", str(c_file)], check=True)
+def parse_args(argv: list[str]) -> tuple[argparse.Namespace, list[str]]: parser = argparse.ArgumentParser(prog="arycc", add_help=True, description="Aryabhasha C Compiler for Hindi-C."); parser.add_argument("-o", "--output", dest="output", default=None, help="Place the output into <file>"); parser.add_argument("-c", action="store_true", help="Compile and assemble, but do not link (.o)"); parser.add_argument("-I", "--include-dir", dest="include_dirs", action="append", default=[], help="Add directory to include search path"); parser.add_argument("-v", "--version", action="store_true", help="Show AryCC and GCC versions"); parser.add_argument("sources", nargs="*", help="Source .c files to compile",); return parser.parse_known_args(argv)
+def main(argv: list[str] | None = None) -> int:
+    args, extra_flags = parse_args(sys.argv[1:] if argv is None else argv)
+    if args.version: print(f"arycc {VERSION}"); subprocess.run(["gcc", "--version"], check=False); return 0
+    c_files = [Path(f) for f in args.sources]
+    if not c_files: print("arycc: fatal error: no input files", file=sys.stderr); return 1
+    for src in c_files:
+        if not src.exists(): print(f"arycc: error: {src}: No such file or directory", file=sys.stderr); return 1
+        run_directive(src)
+    cmd = ["gcc", "-Wall", "-Wextra", "-Wno-normalized", f"-I{INC_DIR}"]
+    for inc in args.include_dirs: cmd.append(f"-I{inc}")
+    cmd.extend(extra_flags)
+    if args.c: cmd.append("-c")
+    cmd.extend(str(s) for s in c_files)
+    if args.output: cmd.extend(["-o", args.output])
+    elif not args.c and len(c_files) == 1: cmd.extend(["-o", c_files[0].stem])
+    elif args.c and len(c_files) == 1: cmd.extend(["-o", str(c_files[0].with_suffix(".o"))])
+    if not args.c: cmd.append("-lm")
+    return subprocess.run(cmd).returncode
+if __name__ == "__main__": raise SystemExit(main())
